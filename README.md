@@ -2,7 +2,7 @@
 
 ChatSystem 是一个基于 FastAPI 的多轮客服后端。用户可以先用文字发起任务，再用订单或商品卡片补充信息。系统按用户保存对话和任务进度，下一轮从等待输入的步骤继续执行。
 
-**技术栈**　Python 3.12+ · FastAPI · LangChain / ChatOpenAI · Jinja2 · YAML · SQLAlchemy AsyncIO · MySQL
+**技术栈**　Python 3.12+ · FastAPI · LangChain / ChatOpenAI · Jinja2 · YAML · SQLAlchemy AsyncIO · MySQL · MinIO
 
 [功能范围](#功能范围) · [决策流程](#决策流程) · [本地运行](#本地运行) · [接口验证](#接口验证) · [开发导航](#开发导航)
 
@@ -12,7 +12,8 @@ ChatSystem 是一个基于 FastAPI 的多轮客服后端。用户可以先用文
 | --- | --- | --- |
 | 订单状态、物流跟踪 | 收集订单号、调用业务接口、渲染回复 | 需要可用的电商 API |
 | 商品问答 | 根据商品上下文获取资料，再生成回答 | [默认依赖装配](src/api/depends.py)只注册了商品知识提供器 |
-| 订单卡片、商品卡片 | 记录当前关注对象，匹配等待中的槽位 | 接收结构化对象，未接入图片识别 |
+| 订单卡片、商品卡片 | 记录当前关注对象，匹配等待中的槽位 | 接收结构化对象 |
+| 图片、图文消息 | 识别图片描述与槽位，结合文本进入原有决策流程 | 需要视觉模型；图片可归档到 MinIO |
 | 退款申请、转人工 | 退款流程收集订单号和原因，两个流程均返回模板文案 | 尚未创建退款单或接入人工坐席 |
 | 相似商品推荐 | YAML 已定义流程 | 推荐动作尚未注册 |
 
@@ -25,6 +26,8 @@ flowchart TD
     A["POST /api/chat"] --> B["DialogueService 按 sender_id 加载状态"]
     B --> C{"消息类型"}
     C -->|文本| D["生成 TurnPlan"]
+    C -->|图片/图文| L["尝试归档并识别图片"]
+    L -->|描述、槽位和文本| D
     D --> E{"校验计划"}
     E -->|无效| F["追问澄清"]
     E -->|任务| G["处理命令并执行 YAML 流程"]
@@ -88,7 +91,15 @@ CHAT_MODEL=your_chat_model
 EMBEDDING_MODEL=your_embedding_model
 DATABASE_URL=mysql+aiomysql://app:replace_me@127.0.0.1:3306/chat_system
 COMMERCE_API_BASE_URL=https://commerce.example.com
+VISION_MODEL=your_vision_model
+MINIO_ENDPOINT=127.0.0.1:9000
+MINIO_ACCESS_KEY=replace_me
+MINIO_SECRET_KEY=replace_me
+MINIO_BUCKET_NAME=chat-images
+MINIO_SECURE=false
 ```
+
+图片识别需要支持图像输入的 `VISION_MODEL` 和可访问的模型服务；MinIO 用于归档图片。按实际服务填写上述地址、凭据和桶名，`MINIO_SECURE` 控制是否使用 HTTPS。
 
 在连接串指定的数据库中执行以下 SQL。应用启动时会初始化连接池，需提前建立[状态表](src/repository/orm/dialogue_state.py)。
 
@@ -112,9 +123,32 @@ uv run --frozen uvicorn api.app:app --app-dir src --host 127.0.0.1 --port 18082
 | 字段 | 使用方式 |
 | --- | --- |
 | `sender_id` | 必填字符串。状态表主键最长 25 个字符，同一用户跨轮复用 |
-| `text` | 文本消息。非空时优先进入文本分支 |
+| `text` | 文本消息；与图片同时提供时作为图文消息的一部分。 |
+| `image_base64` | 可选，图片原始字节的 Base64 字符串，不含 data URL 前缀；可与 `text` 一同发送。 |
+| `image_mime` | 可选，图片 MIME 类型，默认 `image/jpeg`；归档扩展名映射支持 JPEG、PNG、WebP。 |
 | `object` | 卡片消息。必填子字段为 `type` 和 `id`，可补充 `title` 与 `attributes` |
 | `message_id` | 可选字符串，省略时服务生成 UUID |
+
+### 图片与图文消息
+
+`POST /api/chat` 支持单张图片或图片与文本一起发送。只传 `image_base64` 时为图片消息，同时传非空 `text` 时为图文消息；图片字段存在时优先于卡片对象分支。
+
+请求体示例（将占位符替换为实际图片字节的 Base64 字符串）：
+
+```json
+{
+  "sender_id": "demo-image",
+  "text": "请看这张图片",
+  "image_base64": "<图片字节的Base64>",
+  "image_mime": "image/jpeg"
+}
+```
+
+服务端校验 Base64：非法编码返回 400；编码字符串超过 7,000,000 个字符返回 413（提示图片超过 5MB）。图片先尝试归档到 MinIO，归档失败会记录警告并继续识别。
+
+视觉模型结合当前任务、槽位定义和对话历史生成图片描述与可提取的槽位；引擎将识别结果和用户文本交给原有文本决策流程。识别结果用于辅助决策，不保证提取成功，图片内容不会直接执行任务。历史记录保留图片描述及附带文本，而非 Base64。
+
+`
 
 ### 用两轮请求验证物流查询
 
