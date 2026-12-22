@@ -1,36 +1,25 @@
-# ========== 密钥 / 环境配置(不提供o请自行配制)==========
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# PyCharm 配置
+.idea/
+
+# macOS 系统文件
+.DS_Store
+
+# 虚拟环境
+.venv/
+venv/
+
+# 环境变量及敏感配置
 .env
 .env.*
 !.env.example
 
-# ========== Python 运行产物 ==========
-__pycache__/
-*.py[cod]
-*.egg-info/
-build/
-dist/
-.venv/
-venv/
+# 测试缓存
 .pytest_cache/
 .mypy_cache/
-.ruff_cache/
 
-# ========== IDE / 系统文件 ==========
-.idea/
-.vscode/
-.DS_Store
-
-# ========== 向量库 / 大二进制（可再生文件，请自行运行代码生成）==========
-chroma_kb/
-*.faiss
-*.index
-*.sqlite3
-
-# ========== 爬取的第三方知识库原文（由于版权原因，不提供o）==========
-data/crawl/
-
-# ========== 缓存 / 日志 ==========
-logs/
+# 日志
 *.log
-retrieval_eval_ragas/reports/.llm_rerank_cache.json
-

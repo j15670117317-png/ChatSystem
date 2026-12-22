@@ -11,7 +11,8 @@ class ChatRequest(BaseModel):
     text:str | None = None
     object:ChatObject | None = None
     message_id: str | None = None
-
+    image_base64: str | None = None
+    image_mime: str = 'image/jpeg'
 
 class ChatMessage(BaseModel):
     text: str | None = None

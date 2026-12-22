@@ -7,6 +7,7 @@ from knowledge.handler import KnowledgeHandler
 from knowledge.provider import ApiProductProvider
 from knowledge.register import KnowledgeProviderRegistry
 from knowledge.responder import KnowledgeResponder
+from mutimodel.handler import MutiModelHandler
 from plan.turn_plan_validator import ValidateAnalysis
 from plan.turn_planner import AnalysisAndPlan
 from repository.dialogue_repository import DialogueRepository
@@ -59,12 +60,16 @@ def get_handler(command_processor:CommandProcessor = Depends(get_command_process
                                 action_register=registry
                             )
                        ))
+def get_muti_model_handler():
+    return MutiModelHandler()
+
 def get_dialogue_engine(turn_planner:AnalysisAndPlan=Depends(get_turn_planner),
                         turn_plan_validator:ValidateAnalysis=Depends(get_turn_plan_validator),
                         task_handler:TaskHandler=Depends(get_handler),
                         clarify_handler:ResponseClarify = Depends(get_clarify_handler),
                         chitchat_handler:ChitChat = Depends(get_chitchat_handler),
-                        knowledge_handler:KnowledgeHandler = Depends(get_knowledge_handler)):
+                        knowledge_handler:KnowledgeHandler = Depends(get_knowledge_handler),
+                        muti_model_handler:MutiModelHandler = Depends(get_muti_model_handler)):
 
     return DialogueEngine(
         turn_planner=turn_planner,
@@ -72,7 +77,8 @@ def get_dialogue_engine(turn_planner:AnalysisAndPlan=Depends(get_turn_planner),
         task_handler=task_handler,
         clarify_handler=clarify_handler,
         chitchat_handler=chitchat_handler,
-        knowledge_handler=knowledge_handler
+        knowledge_handler=knowledge_handler,
+        muti_model_handler=muti_model_handler
     )
 
 def get_dialogue_repository(session:AsyncSession=Depends(get_session)):

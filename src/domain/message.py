@@ -1,14 +1,7 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, Field
 from enum import Enum
+from typing import Literal, Any
 
-"""
-    m1 = MessageObject()
-    
-    m2 = MessageObject()
-    
-    m1.attributes.id = '100'
-    m2.attributes.id
-"""
 
 # 对象类型消息
 @dataclass
@@ -24,6 +17,17 @@ class MessageObject:
 class MessageType(Enum):
     TEXT = "text"
     OBJECT = "object"
+    #新增图片、图文消息
+    IMAGE = "image"
+    IMAGE_TEXT = "image_text"
+@dataclass
+class ImageAnalysis:
+
+    # 图片内容描述
+    description: str
+
+    # 从图片中提取的候选槽位
+    slots: dict[str, Any] = field(default_factory=dict)
 
 # 用户输入信息
 @dataclass
@@ -34,6 +38,9 @@ class UserMessage:
     type: MessageType
     text: str | None = None
     object: MessageObject | None = None
+    image_base64: str | None = None
+    image_mime: str = 'image/jpeg'
+    image_description: str | None = None
 
 # 客服回复信息
 @dataclass

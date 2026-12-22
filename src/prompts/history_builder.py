@@ -22,6 +22,11 @@ class HistoryBuilder:
     def render_user_message(user_message: UserMessage) -> str:
         if user_message.type == MessageType.TEXT:
             return f"USER: {user_message.text}"
+        elif user_message.type in (MessageType.IMAGE, MessageType.IMAGE_TEXT):
+            line = f"USER: [图片] {user_message.image_description or '（图片）'}"
+            if user_message.text:
+                line += f"；文字：{user_message.text}"
+            return line
         else:
             return f"USER: {json.dumps(asdict(user_message.object), ensure_ascii=False)}"
 
